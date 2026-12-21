@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insurance Navigator AI</title>
+<meta name="claude:search" content="A working prototype of a consumer website that helps people whose insurance claim was denied or underpaid. The visitor picks a state and insurance type, pastes the denial letter and enters amounts, and gets a live report with red flags, deadlines, an appeal letter draft and a link to the state insurance regulator. Ice-blue and ink design with a hot pink accent, like a claims checker or legal triage tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#1d4b5c);--mute:light-dark(#3d5f6c,#9ec3d1);--hot:#ff2e7e;--ok:light-dark(#0b7a55,#4fd1a1);--warn:light-dark(#a35a00,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 .4em}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px max(5vw,16px);background:var(--ink);color:var(--bg)}
+nav b{font-family:"Space Grotesk";font-size:20px;margin-right:auto}
+nav b i{font-style:normal;color:var(--hot)}
+nav a{text-decoration:none;font-size:15px;opacity:.85}
+nav a:hover{opacity:1}
+nav select{width:auto;min-height:40px;padding:4px 10px;border-radius:8px;background:var(--bg);color:var(--ink);border:0}
+</style>
+<nav><b>Claim<i>Navigator</i> AI</b><a href="#check" data-i="n1">Check my claim</a><a href="#states" data-i="n2">States</a><a href="#how" data-i="n3">How it works</a><a href="#lawyers" data-i="n4">For attorneys</a><select id="lang" aria-label="Language"></select></nav>
+
+<style>
+#check h1{font-size:clamp(32px,5vw,52px);max-width:16ch}
+.lede{max-width:62ch;font-size:17px;color:var(--mute);margin:0 0 24px}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px}
+@media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label:first-child{margin-top:0}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:170px;resize:vertical;line-height:1.45}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.file{font-size:14px;margin-top:8px}
+</style>
+<section class="band" id="check"><div class="wrap">
+<h1 data-i="h1">Your insurer said no. Let's see if they're allowed to.</h1>
+<p class="lede" data-i="lede">Paste the denial or settlement letter, answer four questions, and get a plain-English read on your claim: red flags, deadlines, an appeal letter and who to call in your state.</p>
+<div class="tool">
+<form class="panel" id="f" autocomplete="off">
+<label for="state" data-i="l_state">Your state</label>
+<select id="state"></select>
+<label data-i="l_kind">Type of insurance</label>
+<div class="seg" id="kind"><button type="button" data-k="home" aria-pressed="true" data-i="k_home">Home / fire</button><button type="button" data-k="auto" disabled data-i="k_auto">Auto · soon</button><button type="button" data-k="health" disabled data-i="k_health">Health · soon</button></div>
+<label for="outcome" data-i="l_out">What happened</label>
+<select id="outcome"><option value="denied" data-i="o1">Claim denied</option><option value="under" data-i="o2">Paid, but too little</option><option value="delay" data-i="o3">No decision yet / delays</option></select>
+<div class="row">
+<div><label for="asked" data-i="l_asked">You claimed ($)</label><input id="asked" type="number" min="0" inputmode="decimal" value="148000"></div>
+<div><label for="paid" data-i="l_paid">They paid ($)</label><input id="paid" type="number" min="0" inputmode="decimal" value="0"></div>
+</div>
+<div class="row">
+<div><label for="filed" data-i="l_filed">Claim filed on</label><input id="filed" type="date"></div>
+<div><label for="decided" data-i="l_dec">Letter dated</label><input id="decided" type="date"></div>
+</div>
+<label for="letter" data-i="l_letter">Paste the insurer's letter</label>
+<textarea id="letter"></textarea>
+<div class="file"><input id="up" type="file" accept=".txt,text/plain" aria-label="Upload letter as a text file"></div>
+<p class="small" data-i="sample">Sample case filled in so you can see a result. Nothing you type leaves this page.</p>
+</form>
+
+<style>
+.report{display:flex;flex-direction:column;gap:16px}
+.verdict{background:var(--ink);color:var(--bg);border-radius:14px;padding:22px}
+.verdict h2{font-size:clamp(26px,3.4vw,38px);margin:6px 0 10px}
+.meter{height:12px;border-radius:99px;background:color-mix(in srgb,var(--bg) 25%,transparent);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--hot);border-radius:99px;transition:width .4s}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.figs div b{display:block;font-family:"Space Grotesk";font-size:clamp(20px,2.6vw,28px)}
+.figs div span{font-size:13px;opacity:.8}
+.flags{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.flags li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start}
+.flags li i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;color:#fff}
+.flags .r i{background:var(--hot)}.flags .y i{background:var(--warn)}.flags .g i{background:var(--ok)}
+.flags b{display:block}
+.flags span{color:var(--mute);font-size:15px}
+.dl{display:flex;flex-direction:column;gap:8px}
+.dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.dl div:first-child{border-top:0}
+.dl strong{font-family:"Space Grotesk"}
+</style>
+<div class="report" aria-live="polite">
+<div class="verdict">
+<span class="small" style="color:inherit;opacity:.8" id="vstate"></span>
+<h2 id="vtitle"></h2>
+<div class="meter"><i id="vbar" style="width:0"></i></div>
+<div class="figs">
+<div><b id="fgap"></b><span data-i="f1">Gap between claim and payment</span></div>
+<div><b id="fdays"></b><span data-i="f2">Days insurer took to decide</span></div>
+<div><b id="fflags"></b><span data-i="f3">Red flags found</span></div>
+</div>
+</div>
+<div class="panel"><h3 data-i="h_found">What we found in your letter</h3><ul class="flags" id="flags"></ul></div>
+<div class="panel"><h3 data-i="h_dl">Deadlines that matter</h3><div class="dl" id="dl"></div></div>
+</div>
+</div>
+</div></section>
+
+<style>
+#next{background:var(--card)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps article{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--bg);display:flex;flex-direction:column}
+.steps h3{font-size:22px}
+.steps p{color:var(--mute);margin:0 0 14px;flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--hot);color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.alt{background:var(--ink);color:var(--bg)}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.5 ui-monospace,Menlo,monospace;max-height:340px;overflow:auto;margin:12px 0 0}
+#appealBox{margin-top:20px}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+</style>
+<section class="band" id="next"><div class="wrap">
+<h2 style="font-size:clamp(28px,4vw,40px)" data-i="h_next">Three ways to push back</h2>
+<div class="steps">
+<article><h3 data-i="a1h">Appeal to the insurer</h3><p data-i="a1p">A written appeal citing your policy and your state's claim rules. We draft it from your answers above.</p><button class="btn" type="button" id="showAppeal" data-i="a1b">Draft my appeal letter</button></article>
+<article><h3 data-i="a2h">Complain to the state</h3><p id="regText"></p><a class="btn alt" id="regLink" href="#" target="_blank" rel="noopener" data-i="a2b">Open regulator site</a></article>
+<article id="lawyers"><h3 data-i="a3h">Talk to an attorney</h3><p data-i="a3p">Insurance attorneys usually take strong cases on contingency: no fee unless you recover. We show you licensed attorneys in your state; you choose who to contact.</p><button class="btn alt" type="button" id="showMatch" data-i="a3b">See attorneys in my state</button></article>
+</div>
+<div id="appealBox" hidden><div class="copyrow"><b data-i="ap_t">Appeal letter draft</b><button class="btn" type="button" id="copy">Copy</button></div><pre id="appeal"></pre><p class="small" data-i="ap_n">The letter stays in English: US insurers answer in English.</p></div>
+<div id="matchBox" class="panel" style="margin-top:20px" hidden><b data-i="m1">Attorney directory — coming in the next build.</b><p class="small" style="margin:.4em 0 0" data-i="m2">Attorneys pay a flat monthly listing fee, never a fee per client, so recommendations stay neutral and comply with state bar referral rules.</p></div>
+</div></section>
+
+<style>
+#states h2{font-size:clamp(28px,4vw,40px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin:18px 0}
+.grid button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-family:"Space Grotesk";font-weight:700;cursor:pointer}
+.grid button.full{background:var(--hot);color:#fff;border-color:var(--hot)}
+.grid button.mid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid button[aria-current=true]{outline:3px solid var(--hot);outline-offset:2px}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+</style>
+<section class="band" id="states"><div class="wrap">
+<h2 data-i="h_st">Built for all 50 states, rolled out one at a time</h2>
+<p class="lede" data-i="st_p">Each state is a rules pack: claim deadlines, bad-faith law, the regulator and appeal wording. The checker reads the pack for the state you pick, so adding a state means adding data, not rebuilding the app.</p>
+<div class="key"><span style="--c:var(--hot)" data-i="kf">Full rules pack</span><span style="--c:var(--ink)" data-i="km">Key law loaded</span><span style="--c:var(--card);" data-i="kb">Basic: national rules + regulator link</span></div>
+<div class="grid" id="grid"></div>
+</div></section>
+
+<style>
+#how{background:var(--ink);color:var(--bg)}
+#how h2{font-size:clamp(28px,4vw,40px)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:20px}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr)}}
+.flow div{border-top:4px solid var(--hot);padding-top:12px}
+.flow b{font-family:"Space Grotesk";font-size:19px;display:block}
+.flow span{opacity:.8;font-size:15px}
+footer{padding:28px max(5vw,16px);font-size:13px;color:var(--mute)}
+</style>
+<section class="band" id="how"><div class="wrap">
+<h2 data-i="h_how">How it works</h2>
+<div class="flow">
+<div><b data-i="w1">Upload</b><span data-i="w1s">Denial letter, settlement estimate or policy pages.</span></div>
+<div><b data-i="w2">Read</b><span data-i="w2s">AI pulls out the reason, policy sections cited and amounts.</span></div>
+<div><b data-i="w3">Check</b><span data-i="w3s">Compares it with your state's claim-handling rules.</span></div>
+<div><b data-i="w4">Score</b><span data-i="w4s">Flags signs of an unfair denial or lowball offer.</span></div>
+<div><b data-i="w5">Act</b><span data-i="w5s">Appeal letter, regulator complaint, or an attorney.</span></div>
+</div>
+</div></section>
+<footer><div class="wrap" data-i="foot">Prototype. This tool gives general information, not legal advice, and is not a law firm. In this demo, the letter is scanned with simple rules on your device; the launch version uses AI. State rules shown need review by a licensed attorney before launch.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// ---- Languages. To add one: add an entry to LANGS and a block to D with the same keys as "es". Missing keys fall back to English.
+const LANGS=[["en","English"],["es","Español"],["ru","Русский"]];
+const D={
+en:{v1:"Strong signs this is worth fighting",v2:"Worth challenging",v3:"Worth a closer look",lvl_full:"full state rules",lvl_mid:"key state law",lvl_basic:"national rules",
+r1t:"Wear-and-tear denial",r1s:"Common reason insurers deny storm and fire damage. Ask for the inspector's full report and photos; an independent roofer or adjuster can challenge it.",
+r2t:"Late-notice denial",r2s:"In many states the insurer must show the delay actually hurt its investigation before denying for late notice.",
+r3t:"Accusation of misrepresentation",r3s:"Serious. Do not give recorded statements without advice; talk to an attorney.",
+r4t:"Depreciation taken",r4s:"If you have replacement cost coverage, depreciation is often recoverable once repairs are done.",
+r5t:"Exclusion cited",r5s:"Check whether the main cause was a covered peril, such as fire or wind; some states favor the policyholder when causes mix.",
+r6t:"Vacancy clause",r6s:"Check the exact vacancy definition in your policy; it is often narrower than insurers apply.",
+nct:"No policy provision cited",ncs_ca:"California requires a written denial to name the specific policy provisions relied on ({rule}). This letter names none.",ncs:"Most states expect a denial to point to the policy language it relies on. This letter doesn't.",
+tkt:"Decision took {n} days",tks:"{st} generally expects a decision within {d} days of receiving proof of claim, unless the insurer explained in writing why it needs more time.",
+pdt:"Paid {p}% of what you claimed",pds:"A large gap is worth a second look: get an independent estimate and ask the insurer for its line-by-line estimate.",
+okt:"No obvious red flags",oks:"That doesn't mean the decision is right. Compare the letter with your policy, or ask an attorney for a free review.",
+d1:"Ask for the claim file and inspector report",d1v:"Now",d2:"Send a written appeal to the insurer",d2v:"By {d}",d2n:"Within 30 days",d3:"Last day to sue (typical home policy)",solCA:"Usually 12 months from the loss; longer after a declared state of emergency",d3g:"Time limit to sue",d3gv:"Set by your policy and state law",
+reg:"File a free complaint with the {reg}. Regulators track complaints and often get insurers to re-review a claim.",phone:"Phone: {p}.",reg_g:"your state insurance department",copy:"Copy",copied:"Copied",selcopy:"Select and copy"},
+es:{n1:"Revisar mi reclamo",n2:"Estados",n3:"Cómo funciona",n4:"Para abogados",
+h1:"Su aseguradora dijo que no. Veamos si tenía derecho.",lede:"Pegue la carta de rechazo o de liquidación, responda cuatro preguntas y obtenga un análisis claro: señales de alerta, plazos, una carta de apelación y a quién llamar en su estado.",
+l_state:"Su estado",l_kind:"Tipo de seguro",k_home:"Hogar / incendio",k_auto:"Auto · pronto",k_health:"Salud · pronto",l_out:"Qué pasó",o1:"Reclamo rechazado",o2:"Pagaron, pero muy poco",o3:"Sin decisión / demoras",l_asked:"Usted reclamó ($)",l_paid:"Le pagaron ($)",l_filed:"Fecha del reclamo",l_dec:"Fecha de la carta",l_letter:"Pegue la carta de la aseguradora",sample:"Caso de ejemplo para que vea un resultado. Nada de lo que escriba sale de esta página.",
+f1:"Diferencia entre lo reclamado y lo pagado",f2:"Días que tardó la aseguradora",f3:"Señales de alerta",h_found:"Lo que encontramos en su carta",h_dl:"Plazos importantes",
+h_next:"Tres formas de defenderse",a1h:"Apelar ante la aseguradora",a1p:"Una apelación por escrito que cita su póliza y las reglas de su estado. La redactamos con sus respuestas.",a1b:"Redactar mi carta de apelación",a2h:"Quejarse ante el estado",a2b:"Abrir sitio del regulador",a3h:"Hablar con un abogado",a3p:"Los abogados de seguros suelen tomar casos sólidos por contingencia: sin honorarios si no recupera dinero. Le mostramos abogados con licencia en su estado; usted elige a quién contactar.",a3b:"Ver abogados en mi estado",
+ap_t:"Borrador de la carta de apelación",ap_n:"La carta queda en inglés: las aseguradoras de EE. UU. responden en inglés.",m1:"Directorio de abogados: llega en la próxima versión.",m2:"Los abogados pagan una cuota mensual fija, nunca por cliente, para que las recomendaciones sean neutrales y cumplan las reglas del colegio de abogados.",
+h_st:"Hecho para los 50 estados, uno por uno",st_p:"Cada estado es un paquete de reglas: plazos, ley de mala fe, el regulador y el texto de la apelación. Agregar un estado es agregar datos, no reconstruir la aplicación.",kf:"Reglas completas",km:"Ley clave cargada",kb:"Básico: reglas nacionales + regulador",
+h_how:"Cómo funciona",w1:"Subir",w1s:"Carta de rechazo, estimado o páginas de la póliza.",w2:"Leer",w2s:"La IA extrae el motivo, las cláusulas citadas y los montos.",w3:"Comparar",w3s:"Lo compara con las reglas de su estado.",w4:"Evaluar",w4s:"Señala indicios de rechazo injusto u oferta baja.",w5:"Actuar",w5s:"Apelación, queja al regulador o un abogado.",
+foot:"Prototipo. Esta herramienta da información general, no asesoría legal, y no es un bufete. En esta demo la carta se analiza con reglas simples en su dispositivo; la versión final usa IA. Las reglas estatales deben ser revisadas por un abogado antes del lanzamiento.",
+v1:"Fuertes indicios de que vale la pena pelear",v2:"Vale la pena impugnarlo",v3:"Merece una revisión",lvl_full:"reglas estatales completas",lvl_mid:"ley estatal clave",lvl_basic:"reglas nacionales",
+r1t:"Rechazo por desgaste",r1s:"Motivo común para negar daños por tormenta o incendio. Pida el informe completo del inspector y las fotos; un techador o ajustador independiente puede refutarlo.",
+r2t:"Rechazo por aviso tardío",r2s:"En muchos estados la aseguradora debe demostrar que la demora realmente perjudicó su investigación.",
+r3t:"Acusación de declaración falsa",r3s:"Es grave. No dé declaraciones grabadas sin asesoría; hable con un abogado.",
+r4t:"Se aplicó depreciación",r4s:"Si tiene cobertura de costo de reposición, la depreciación a menudo se recupera al terminar las reparaciones.",
+r5t:"Se citó una exclusión",r5s:"Verifique si la causa principal fue un riesgo cubierto, como incendio o viento.",
+r6t:"Cláusula de desocupación",r6s:"Revise la definición exacta en su póliza; suele ser más estrecha de lo que aplica la aseguradora.",
+nct:"No se cita ninguna cláusula de la póliza",ncs_ca:"California exige que un rechazo por escrito nombre las cláusulas específicas de la póliza ({rule}). Esta carta no nombra ninguna.",ncs:"La mayoría de los estados esperan que un rechazo indique la cláusula de la póliza en que se basa. Esta carta no lo hace.",
+tkt:"La decisión tardó {n} días",tks:"{st} por lo general espera una decisión dentro de {d} días tras recibir la prueba del reclamo, salvo que la aseguradora explique por escrito por qué necesita más tiempo.",
+pdt:"Le pagaron el {p}% de lo reclamado",pds:"Una diferencia grande merece revisión: consiga un estimado independiente y pida el desglose de la aseguradora.",
+okt:"Sin señales de alerta evidentes",oks:"Eso no significa que la decisión sea correcta. Compare la carta con su póliza o pida una revisión gratuita a un abogado.",
+d1:"Pida el expediente del reclamo y el informe del inspector",d1v:"Ahora",d2:"Envíe una apelación por escrito",d2v:"Antes del {d}",d2n:"En 30 días",d3:"Último día para demandar (póliza de hogar típica)",solCA:"Normalmente 12 meses desde la pérdida; más tras un estado de emergencia declarado",d3g:"Plazo para demandar",d3gv:"Lo fijan su póliza y la ley estatal",
+reg:"Presente una queja gratuita ante {reg}. Los reguladores registran las quejas y a menudo logran que la aseguradora revise el reclamo.",phone:"Teléfono: {p}.",reg_g:"el departamento de seguros de su estado",copy:"Copiar",copied:"Copiado",selcopy:"Seleccione y copie"},
+ru:{n1:"Проверить отказ",n2:"Штаты",n3:"Как это работает",n4:"Для адвокатов",
+h1:"Страховая отказала. Проверим, имела ли она право.",lede:"Вставьте письмо с отказом или расчётом выплаты, ответьте на четыре вопроса и получите понятный разбор: тревожные признаки, сроки, письмо-апелляцию и куда обращаться в вашем штате.",
+l_state:"Ваш штат",l_kind:"Вид страховки",k_home:"Жильё / пожар",k_auto:"Авто · скоро",k_health:"Здоровье · скоро",l_out:"Что случилось",o1:"Отказали в выплате",o2:"Заплатили, но мало",o3:"Решения нет / тянут",l_asked:"Вы запросили ($)",l_paid:"Вам заплатили ($)",l_filed:"Дата заявления",l_dec:"Дата письма",l_letter:"Вставьте письмо страховой",sample:"Заполнен пример, чтобы был виден результат. Введённые данные не покидают эту страницу.",
+f1:"Разница между запросом и выплатой",f2:"Дней страховая решала",f3:"Тревожных признаков",h_found:"Что мы нашли в письме",h_dl:"Важные сроки",
+h_next:"Три способа добиться своего",a1h:"Апелляция в страховую",a1p:"Письменная апелляция со ссылками на полис и правила штата. Мы составим её по вашим ответам.",a1b:"Составить письмо-апелляцию",a2h:"Жалоба в штат",a2b:"Сайт регулятора",a3h:"Поговорить с адвокатом",a3p:"Адвокаты по страховым делам часто берут сильные дела за процент: платите, только если получите деньги. Мы покажем лицензированных адвокатов вашего штата, выбираете вы.",a3b:"Адвокаты в моём штате",
+ap_t:"Черновик письма-апелляции",ap_n:"Письмо остаётся на английском: страховые в США отвечают на английском.",m1:"Каталог адвокатов появится в следующей версии.",m2:"Адвокаты платят фиксированную месячную плату, а не за клиента, поэтому рекомендации нейтральны и соответствуют правилам коллегий.",
+h_st:"Для всех 50 штатов, запуск по очереди",st_p:"Каждый штат — пакет правил: сроки, закон о недобросовестности, регулятор и текст апелляции. Новый штат — это новые данные, а не переделка приложения.",kf:"Полный пакет правил",km:"Ключевой закон загружен",kb:"Базово: общие правила + регулятор",
+h_how:"Как это работает",w1:"Загрузка",w1s:"Письмо с отказом, смета или страницы полиса.",w2:"Чтение",w2s:"ИИ находит причину отказа, пункты полиса и суммы.",w3:"Проверка",w3s:"Сверяет с правилами вашего штата.",w4:"Оценка",w4s:"Отмечает признаки несправедливого отказа или заниженной выплаты.",w5:"Действие",w5s:"Апелляция, жалоба регулятору или адвокат.",
+foot:"Прототип. Сервис даёт общую информацию, а не юридическую консультацию, и не является юридической фирмой. В демо письмо проверяется простыми правилами на вашем устройстве; рабочая версия использует ИИ. Правила штатов перед запуском должен проверить адвокат.",
+v1:"Серьёзные признаки, что стоит бороться",v2:"Стоит оспорить",v3:"Стоит присмотреться",lvl_full:"полные правила штата",lvl_mid:"ключевой закон штата",lvl_basic:"общие правила",
+r1t:"Отказ из-за износа",r1s:"Частая причина отказа при ущербе от бури или пожара. Запросите полный отчёт инспектора и фото; независимый кровельщик или оценщик может его оспорить.",
+r2t:"Отказ из-за позднего уведомления",r2s:"Во многих штатах страховая должна доказать, что задержка реально помешала расследованию.",
+r3t:"Обвинение в искажении фактов",r3s:"Это серьёзно. Не давайте записанных показаний без консультации; обратитесь к адвокату.",
+r4t:"Вычтен износ (амортизация)",r4s:"Если у вас покрытие по восстановительной стоимости, износ часто возвращают после ремонта.",
+r5t:"Сослались на исключение",r5s:"Проверьте, не был ли главной причиной покрываемый риск, например пожар или ветер.",
+r6t:"Пункт о пустующем доме",r6s:"Сверьте точное определение в полисе; оно часто уже, чем применяет страховая.",
+nct:"Не указан пункт полиса",ncs_ca:"В Калифорнии письменный отказ обязан называть конкретные пункты полиса ({rule}). В этом письме их нет.",ncs:"Большинство штатов ожидают, что отказ сошлётся на пункт полиса. Здесь ссылки нет.",
+tkt:"Решение заняло {n} дней",tks:"В штате {st} решение обычно должно быть принято в течение {d} дней после получения документов, если страховая письменно не объяснила задержку.",
+pdt:"Выплачено {p}% от запрошенного",pds:"Большая разница — повод проверить: закажите независимую оценку и запросите у страховой подробный расчёт.",
+okt:"Явных тревожных признаков нет",oks:"Это не значит, что решение верное. Сравните письмо с полисом или попросите адвоката о бесплатной проверке.",
+d1:"Запросить дело по страховому случаю и отчёт инспектора",d1v:"Сейчас",d2:"Отправить письменную апелляцию",d2v:"До {d}",d2n:"В течение 30 дней",d3:"Последний срок для иска (типичный полис жилья)",solCA:"Обычно 12 месяцев с даты ущерба; дольше после объявленного режима ЧС",d3g:"Срок для иска",d3gv:"Задаётся полисом и законом штата",
+reg:"Подайте бесплатную жалобу: {reg}. Регуляторы учитывают жалобы и часто добиваются пересмотра.",phone:"Телефон: {p}.",reg_g:"департамент страхования вашего штата",copy:"Копировать",copied:"Скопировано",selcopy:"Выделите и скопируйте"}
+};
+let lang="en";
+try{const q=localStorage.getItem("cn_lang");if(q&&D[q])lang=q}catch(_){}
+document.querySelectorAll("[data-i]").forEach(e=>{D.en[e.dataset.i]=e.textContent});
+const T=(k,v={})=>((D[lang]&&D[lang][k])||D.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
+const loc=()=>({en:"en-US",es:"es-US",ru:"ru-RU"}[lang]||"en-US");
+const ls=$("lang");ls.innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");ls.value=lang;
+function apply(){document.documentElement.lang=lang;document.querySelectorAll("[data-i]").forEach(e=>{e.textContent=T(e.dataset.i)});run()}
+ls.addEventListener("change",()=>{lang=ls.value;try{localStorage.setItem("cn_lang",lang)}catch(_){}apply()});
+
+const ST=[["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["DC","District of Columbia"],["FL","Florida"],["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],["IA","Iowa"],["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],["MD","Maryland"],["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],["OH","Ohio"],["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],["SC","South Carolina"],["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],["WY","Wyoming"]];
+const NAIC="https://content.naic.org/state-insurance-departments";
+// State rules packs. CA is the only full pack in this prototype; every entry needs attorney review before launch.
+const PACK={
+CA:{lvl:"full",decideDays:40,citeRule:"10 CCR §2695.7(b)(1)",fair:"the California Fair Claims Settlement Practices Regulations (10 CCR §2695)",sol:"solCA",reg:"California Department of Insurance",regUrl:"https://www.insurance.ca.gov",regPhone:"1-800-927-4357"},
+TX:{lvl:"mid",fair:"the Texas Prompt Payment of Claims Act (Ins. Code ch. 542)",reg:"Texas Department of Insurance",regUrl:"https://www.tdi.texas.gov"},
+FL:{lvl:"mid",fair:"Florida Statutes §624.155",reg:"Florida Department of Financial Services",regUrl:"https://www.myfloridacfo.com"},
+NY:{lvl:"mid",fair:"New York regulation 11 NYCRR 216",reg:"New York Department of Financial Services",regUrl:"https://www.dfs.ny.gov"}
+};
+const pack=s=>PACK[s]||{lvl:"basic",fair:"my state's unfair claims settlement practices law",reg:null,regUrl:NAIC};
+
+const SAMPLE=`Dear Policyholder,
+
+Re: Claim #HO-2291-0457, Date of loss: August 14, 2026
+
+After review, we are unable to provide coverage for the damage to your dwelling. Our inspector determined that the roof damage resulted from long-term wear and tear and deterioration rather than the wildfire event, and the smoke damage to interior contents was not reported within a reasonable time.
+
+Accordingly, your claim is denied. If you have additional information, please contact your adjuster.
+
+Sincerely,
+Claims Department`;
+
+const sel=$("state");
+sel.innerHTML=ST.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");
+sel.value="CA";
+const d=(n)=>{const t=new Date();t.setDate(t.getDate()-n);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
+$("filed").value=d(95);$("decided").value=d(20);$("letter").value=SAMPLE;
+
+// Keyword rules stand in for the AI reader in this demo. Keys point to translated text.
+const RULES=[
+{re:/wear and tear|deteriorat|maintenance|age of the roof/i,k:"r1",c:"y"},
+{re:/not reported|late notice|timely|reasonable time/i,k:"r2",c:"y"},
+{re:/misrepresent|fraud|conceal/i,k:"r3",c:"r"},
+{re:/depreciat|actual cash value|\bACV\b/i,k:"r4",c:"y"},
+{re:/flood|earth movement|mold/i,k:"r5",c:"y"},
+{re:/vacan/i,k:"r6",c:"y"}
+];
+
+const money=n=>"$"+Math.round(n).toLocaleString("en-US");
+const days=(a,b)=>(a&&b)?Math.round((new Date(b+"T00:00")-new Date(a+"T00:00"))/864e5):null;
+const add=(s,n,l)=>{if(!s)return"";const t=new Date(s+"T00:00");t.setDate(t.getDate()+n);return t.toLocaleDateString(l,{month:"short",day:"numeric",year:"numeric"})};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let last={};
+function run(){
+ const s=sel.value,p=pack(s),name=ST.find(x=>x[0]===s)[1];
+ const asked=+$("asked").value||0,paid=+$("paid").value||0,gap=Math.max(asked-paid,0);
+ const L=$("letter").value,o=$("outcome").value;
+ const took=days($("filed").value,$("decided").value);
+ const F=[];
+ RULES.forEach(r=>{if(r.re.test(L))F.push({t:T(r.k+"t"),s:T(r.k+"s"),c:r.c,en:D.en[r.k+"t"]+": "+D.en[r.k+"s"]})});
+ const fx=(tk,sk,c,v)=>F.push({t:T(tk,v),s:T(sk,v),c,en:D.en[tk].replace(/\{(\w+)\}/g,(_,x)=>v[x])+": "+D.en[sk].replace(/\{(\w+)\}/g,(_,x)=>v[x])});
+ if(L.trim()&&!/section|provision|exclusion|condition|page \d|§/i.test(L))fx("nct",p.citeRule?"ncs_ca":"ncs","r",{rule:p.citeRule});
+ if(p.decideDays&&took!=null&&took>p.decideDays)fx("tkt","tks","r",{n:took,st:name,d:p.decideDays});
+ if(o!=="delay"&&asked>0&&gap/asked>=.3)fx("pdt","pds","y",{p:Math.round(paid/asked*100)});
+ if(!F.length)F.push({t:T("okt"),s:T("oks"),c:"g"});
+ const red=F.filter(f=>f.c==="r").length,yel=F.filter(f=>f.c==="y").length;
+ const score=Math.min(100,red*30+yel*15+(gap>50000?15:gap>10000?8:0));
+ $("vstate").textContent=`${name} · ${T("k_home")} · ${T("lvl_"+p.lvl)}`;
+ $("vtitle").textContent=T(score>=60?"v1":score>=30?"v2":"v3");
+ $("vbar").style.width=Math.max(score,6)+"%";
+ $("fgap").textContent=money(gap);
+ $("fdays").textContent=took==null?"—":took;
+ $("fflags").textContent=red+yel;
+ $("flags").innerHTML=F.map(f=>`<li class="${f.c}"><i>${f.c==="g"?"✓":"!"}</i><div><b>${esc(f.t)}</b><span>${esc(f.s)}</span></div></li>`).join("");
+ const due=add($("decided").value,30,loc());
+ const R=[[T("d1"),T("d1v")],[T("d2"),due?T("d2v",{d:due}):T("d2n")],p.sol?[T("d3"),T(p.sol)]:[T("d3g"),T("d3gv")]];
+ $("dl").innerHTML=R.map(([a,b])=>`<div><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join("");
+ $("regText").textContent=T("reg",{reg:p.reg||T("reg_g")})+(p.regPhone?" "+T("phone",{p:p.regPhone}):"");
+ $("regLink").href=p.regUrl;
+ last={p,asked,paid,F,L};
+ [...document.querySelectorAll("#grid button")].forEach(b=>b.setAttribute("aria-current",b.dataset.s===s));
+ if(!$("appealBox").hidden)draft();
+}
+// The appeal letter is always English: it goes to a US insurer.
+function draft(){
+ const {p,asked,paid,F,L}=last;
+ const claim=(L.match(/claim\s*#?\s*([A-Z0-9-]+)/i)||[])[1]||"________";
+ const pts=F.filter(f=>f.c!=="g").map(f=>"- "+f.en).join("\n");
+ $("appeal").textContent=`[Your name]
+[Address]
+[Policy number]
+
+Claims Department
+[Insurer name and address]
+
+Re: Appeal of claim decision, Claim #${claim}
+
+To the Claims Department:
+
+I am writing to appeal your decision on the claim above. I claimed ${money(asked)} and you have paid ${money(paid)}. I ask that you reconsider for the following reasons:
+
+${pts||"- [Describe why you disagree]"}
+
+Under ${p.fair}, please provide within 15 days:
+1. The specific policy provisions you relied on;
+2. A complete copy of my claim file, including all inspection reports, photos and estimates;
+3. The name and license number of each adjuster and inspector.
+
+I am attaching [estimates, photos, receipts]. If this is not resolved, I intend to file a complaint with ${p.reg?"the "+p.reg:"my state insurance department"} and seek legal advice.
+
+Sincerely,
+[Signature]
+[Date]`;
+}
+$("grid").innerHTML=ST.map(([c,n])=>`<button type="button" data-s="${c}" title="${n}" class="${pack(c).lvl}">${c}</button>`).join("");
+$("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel.value=b.dataset.s;run();$("check").scrollIntoView({behavior:"smooth"})});
+$("f").addEventListener("input",run);
+$("f").addEventListener("submit",e=>e.preventDefault());
+$("up").addEventListener("change",async e=>{const f=e.target.files[0];if(f){$("letter").value=await f.text();run()}});
+$("showAppeal").addEventListener("click",()=>{$("appealBox").hidden=false;draft();$("appealBox").scrollIntoView({behavior:"smooth",block:"nearest"})});
+$("showMatch").addEventListener("click",()=>{$("matchBox").hidden=false});
+$("copy").addEventListener("click",async()=>{const b=$("copy");try{await navigator.clipboard.writeText($("appeal").textContent);b.textContent=T("copied")}catch(_){b.textContent=T("selcopy")}setTimeout(()=>b.textContent=T("copy"),1800)});
+$("copy").dataset.i="copy";
+apply();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
